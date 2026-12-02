@@ -558,7 +558,7 @@ export default function App() {
         {!isEditor && (
           <section aria-label="모임 일정 순서" className={cardSurfaceClass}>
             <h2 className="text-xl font-bold text-[#292524] pb-3 mb-4 border-b border-[#FDE68A]">
-              모임 일정 순서
+              ^^^모임일정순서^^^
             </h2>
 
             <div className="space-y-4">
