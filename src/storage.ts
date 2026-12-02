@@ -59,8 +59,95 @@ export function createDefaultComments(): CommentItem[] {
   return [];
 }
 
+export function encodeSharePayload(info: MeetingInfo): string {
+  const payload = [
+    info.meetingDate,
+    info.dateTimeText,
+    info.restaurantName,
+    info.address,
+    info.fee,
+    info.bankAccount,
+    info.schedule1,
+    info.schedule2,
+    info.agenda,
+    info.treasurerPhone,
+  ];
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return window
+    .btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+export function decodeSharePayload(encoded: string): Partial<MeetingInfo> | null {
+  try {
+    const normalized = encoded.replace(/-/g, '+').replace(/_/g, '/');
+    const padLength = (4 - (normalized.length % 4)) % 4;
+    const padded = normalized + '='.repeat(padLength);
+    const binary = window.atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const json = new TextDecoder().decode(bytes);
+    const parsed = JSON.parse(json);
+    if (!Array.isArray(parsed) || parsed.length < 10) {
+      return null;
+    }
+    const str = (val: unknown) => (typeof val === 'string' ? val : '');
+    return {
+      meetingDate: str(parsed[0]),
+      dateTimeText: str(parsed[1]),
+      restaurantName: str(parsed[2]),
+      address: str(parsed[3]),
+      fee: str(parsed[4]),
+      bankAccount: str(parsed[5]),
+      schedule1: str(parsed[6]),
+      schedule2: str(parsed[7]),
+      agenda: str(parsed[8]),
+      treasurerPhone: str(parsed[9]),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function buildShareUrl(info: MeetingInfo): string {
+  const url = new URL(window.location.origin + window.location.pathname);
+  url.searchParams.set('d', encodeSharePayload(info));
+  return url.toString();
+}
+
+export function readSharedMeetingFromUrl(): Partial<MeetingInfo> | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const encoded = params.get('d');
+    if (!encoded) return null;
+    return decodeSharePayload(encoded);
+  } catch {
+    return null;
+  }
+}
+
 export function loadMeetingInfo(): MeetingInfo {
   const fallback = createDefaultMeetingInfo();
+  const shared = readSharedMeetingFromUrl();
+  if (shared) {
+    return {
+      ...fallback,
+      ...shared,
+      photoDataUrl: DEFAULT_REUNION_PHOTO,
+      photoRemoved: false,
+      defaultPhotoApplied: true,
+    };
+  }
+
   try {
     const raw = window.localStorage.getItem(STORAGE_KEYS.MEETING);
     if (!raw) return fallback;

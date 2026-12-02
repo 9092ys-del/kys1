@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Check, RotateCcw, Save } from 'lucide-react';
+import { Check, Link2, RotateCcw, Save } from 'lucide-react';
 import type { MeetingInfo } from '../types';
 
 interface EditorPanelProps {
   info: MeetingInfo;
   onChange: (updated: MeetingInfo) => void;
   onSave: () => void;
+  onCopyShareLink: () => void;
   onResetDefaults: () => void;
 }
 
@@ -13,6 +14,7 @@ export function EditorPanel({
   info,
   onChange,
   onSave,
+  onCopyShareLink,
   onResetDefaults,
 }: EditorPanelProps) {
   const [justSaved, setJustSaved] = useState(false);
@@ -207,7 +209,7 @@ export function EditorPanel({
           />
         </div>
 
-        <div className="pt-2">
+        <div className="pt-2 space-y-3">
           <button
             type="submit"
             className="w-full min-h-[52px] px-5 py-3 text-base font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] active:scale-[0.99] rounded-xl shadow-sm transition-all inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
@@ -224,6 +226,25 @@ export function EditorPanel({
               </>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={onCopyShareLink}
+            className="w-full min-h-[52px] px-5 py-3 text-base font-bold text-[#0369A1] bg-[#E0F2FE] hover:bg-[#BAE6FD] border border-[#7DD3FC] active:scale-[0.99] rounded-xl transition-all inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          >
+            <Link2 className="w-5 h-5 shrink-0" />
+            <span>동문 공유용 링크 복사</span>
+          </button>
+
+          <p className="text-sm text-[#0369A1] leading-relaxed">
+            수정 후 <strong>동문 공유용 링크 복사</strong>를 눌러 단톡방에 보내면, 다른 동문들도 수정된 안내를 그대로 볼 수 있습니다.
+          </p>
+
+          {info.photoDataUrl && info.photoDataUrl.startsWith('data:') && (
+            <p className="text-sm text-[#64748B] leading-relaxed">
+              ※ 기기에서 새로 올린 사진 파일은 용량 제한으로 링크에 담기지 않아 기본 모임 사진과 수정된 안내 문구가 공유됩니다.
+            </p>
+          )}
         </div>
       </form>
     </section>

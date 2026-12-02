@@ -13,6 +13,7 @@ import {
 import { EditorPanel } from './components/EditorPanel';
 import {
   buildNaverMapUrl,
+  buildShareUrl,
   calculateDDay,
   compressImageFileToDataUrl,
   copyTextToClipboard,
@@ -164,10 +165,31 @@ export default function App() {
 
   const handleSaveEditor = () => {
     const ok = saveMeetingInfo(meetingInfo);
+    try {
+      window.history.replaceState(null, '', buildShareUrl(meetingInfo));
+    } catch {
+      // Ignore history restriction
+    }
     showToast(
       ok
         ? '변경사항이 저장되었습니다!'
         : '저장 공간이 부족해 일부 내용을 저장하지 못했습니다.',
+    );
+  };
+
+  const handleCopyShareLink = async () => {
+    saveMeetingInfo(meetingInfo);
+    const shareUrl = buildShareUrl(meetingInfo);
+    try {
+      window.history.replaceState(null, '', shareUrl);
+    } catch {
+      // Ignore history restriction
+    }
+    const ok = await copyTextToClipboard(shareUrl);
+    showToast(
+      ok
+        ? '동문 공유용 링크가 복사되었습니다!'
+        : '링크 복사에 실패했습니다. 다시 눌러 주세요.',
     );
   };
 
@@ -176,6 +198,11 @@ export default function App() {
     setMeetingInfo(defaults);
     setAttendees(createDefaultAttendees());
     setComments([]);
+    try {
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      // Ignore history restriction
+    }
     showToast('초기 예시 내용으로 되돌렸습니다.');
   };
 
@@ -464,6 +491,7 @@ export default function App() {
             info={meetingInfo}
             onChange={setMeetingInfo}
             onSave={handleSaveEditor}
+            onCopyShareLink={handleCopyShareLink}
             onResetDefaults={handleResetDefaults}
           />
         )}
