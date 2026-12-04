@@ -1,6 +1,38 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Link2, RotateCcw, Save } from 'lucide-react';
 import type { MeetingInfo } from '../types';
+
+interface TypingLabelTextProps {
+  text: string;
+}
+
+function TypingLabelText({ text }: TypingLabelTextProps) {
+  const [isVisible, setIsVisible] = useState(true);
+
+  useEffect(() => {
+    setIsVisible(true);
+  }, [text]);
+
+  useEffect(() => {
+    if (!text) return;
+
+    const timer = window.setTimeout(() => {
+      setIsVisible((prev) => !prev);
+    }, 10000);
+
+    return () => window.clearTimeout(timer);
+  }, [isVisible, text]);
+
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {isVisible ? text : ''}
+        <span className="typing-cursor">|</span>
+      </span>
+    </>
+  );
+}
 
 interface EditorPanelProps {
   info: MeetingInfo;
@@ -40,10 +72,10 @@ export function EditorPanel({
   };
 
   const inputClassName =
-    'w-full min-h-[48px] px-4 py-3 text-base text-[#0F172A] bg-white border border-[#BAE6FD] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0284C7] focus:border-[#0284C7] transition-colors';
+    'blink-input-02s w-full min-h-[48px] px-4 py-3 text-base text-[#0F172A] bg-white border border-[#BAE6FD] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0284C7] focus:border-[#0284C7] transition-colors';
 
   const labelClassName =
-    'block text-base font-semibold text-[#0C4A6E] mb-1.5';
+    'h-[48px] flex items-end text-base font-semibold text-[#0C4A6E] leading-[1.35] mb-1.5 overflow-hidden';
 
   return (
     <section
@@ -72,7 +104,7 @@ export function EditorPanel({
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
           <label htmlFor="edit-meeting-date" className={labelClassName}>
-            모임 날짜 (D-Day 계산 기준)
+            <TypingLabelText text="모임 날짜 (D-Day 계산 기준)" />
           </label>
           <input
             id="edit-meeting-date"
@@ -85,7 +117,7 @@ export function EditorPanel({
 
         <div>
           <label htmlFor="edit-datetime-text" className={labelClassName}>
-            모임 일시 안내 문구
+            <TypingLabelText text="모임 일시 안내 문구" />
           </label>
           <input
             id="edit-datetime-text"
@@ -99,7 +131,7 @@ export function EditorPanel({
 
         <div>
           <label htmlFor="edit-restaurant" className={labelClassName}>
-            식당 이름
+            <TypingLabelText text="식당 이름" />
           </label>
           <input
             id="edit-restaurant"
@@ -113,7 +145,7 @@ export function EditorPanel({
 
         <div>
           <label htmlFor="edit-address" className={labelClassName}>
-            상세 주소
+            <TypingLabelText text="상세 주소" />
           </label>
           <input
             id="edit-address"
@@ -127,7 +159,7 @@ export function EditorPanel({
 
         <div>
           <label htmlFor="edit-fee" className={labelClassName}>
-            회비 금액
+            <TypingLabelText text="회비 금액" />
           </label>
           <input
             id="edit-fee"
@@ -141,7 +173,7 @@ export function EditorPanel({
 
         <div>
           <label htmlFor="edit-account" className={labelClassName}>
-            계좌번호 (은행명 · 계좌번호 · 예금주)
+            <TypingLabelText text="계좌번호 (은행명 · 계좌번호 · 예금주)" />
           </label>
           <input
             id="edit-account"
@@ -155,7 +187,7 @@ export function EditorPanel({
 
         <div>
           <label htmlFor="edit-schedule-1" className={labelClassName}>
-            1차 일정
+            <TypingLabelText text="1차 일정" />
           </label>
           <input
             id="edit-schedule-1"
@@ -169,7 +201,7 @@ export function EditorPanel({
 
         <div>
           <label htmlFor="edit-schedule-2" className={labelClassName}>
-            2차 일정
+            <TypingLabelText text="2차 일정" />
           </label>
           <input
             id="edit-schedule-2"
@@ -183,7 +215,7 @@ export function EditorPanel({
 
         <div>
           <label htmlFor="edit-agenda" className={labelClassName}>
-            논의할 안건 내용
+            <TypingLabelText text="논의할 안건 내용" />
           </label>
           <textarea
             id="edit-agenda"
@@ -191,13 +223,13 @@ export function EditorPanel({
             value={info.agenda}
             onChange={(e) => handleFieldChange('agenda', e.target.value)}
             placeholder="예: 1. 내년 봄 야유회 날짜 정하기"
-            className="w-full px-4 py-3 text-base text-[#0F172A] bg-white border border-[#BAE6FD] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0284C7] focus:border-[#0284C7] transition-colors resize-y min-h-[112px]"
+            className="blink-input-02s w-full px-4 py-3 text-base text-[#0F172A] bg-white border border-[#BAE6FD] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0284C7] focus:border-[#0284C7] transition-colors resize-y min-h-[112px]"
           />
         </div>
 
         <div>
           <label htmlFor="edit-phone" className={labelClassName}>
-            총무 전화번호
+            <TypingLabelText text="총무 전화번호" />
           </label>
           <input
             id="edit-phone"

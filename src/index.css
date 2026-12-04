@@ -18,3 +18,51 @@
 .font-display {
   font-family: 'Gowun Batang', 'IBM Plex Sans KR', Georgia, serif;
 }
+
+@keyframes cursor-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.typing-cursor {
+  display: inline-block;
+  margin-left: 1px;
+  font-weight: 400;
+  animation: cursor-blink 0.8s step-end infinite;
+}
+
+@keyframes blink-visibility-02s {
+  0%, 49.9% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.blink-02s {
+  animation: blink-visibility-02s 0.4s step-end infinite;
+}
+
+@keyframes blink-input-value-02s {
+  0%, 49.9% {
+    color: #0F172A;
+    -webkit-text-fill-color: #0F172A;
+  }
+  50%, 100% {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.blink-input-02s:not(:focus) {
+  animation: blink-input-value-02s 0.4s step-end infinite;
+}
+
+.blink-input-02s::placeholder {
+  -webkit-text-fill-color: #94A3B8;
+}

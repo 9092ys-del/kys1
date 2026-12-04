@@ -3,12 +3,16 @@ import {
   Camera,
   Check,
   Copy,
+  ExternalLink,
   MapPin,
   MessageSquare,
+  Music,
   Phone,
   Trash2,
   UserCheck,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { EditorPanel } from './components/EditorPanel';
 import {
@@ -61,6 +65,16 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  // Showcase iframe observer ref
+  const showcaseObserverRef = useRef<ResizeObserver | null>(null);
+
+  // Background music state & refs (auto-plays on open, pauses while holding/clicking)
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const isHoldingPauseRef = useRef(false);
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [isHoldingPause, setIsHoldingPause] = useState(false);
+  const [needsAudioGesture, setNeedsAudioGesture] = useState(false);
+
   const isEditor = mode === 'editor';
 
   // Auto-save to localStorage
@@ -83,12 +97,155 @@ export default function App() {
   }, [isEditor]);
 
   useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    let cleanedUp = false;
+
+    const removeGestureListeners = () => {
+      window.removeEventListener('pointerup', handleFirstInteraction, true);
+      window.removeEventListener('touchend', handleFirstInteraction, true);
+      window.removeEventListener('keyup', handleFirstInteraction, true);
+      window.removeEventListener('click', handleFirstInteraction, true);
+    };
+
+    const handleFirstInteraction = () => {
+      if (cleanedUp || isHoldingPauseRef.current) return;
+      removeGestureListeners();
+      audio
+        .play()
+        .then(() => {
+          if (cleanedUp) return;
+          if (isHoldingPauseRef.current) {
+            audio.pause();
+            setIsMusicPlaying(false);
+          } else {
+            setIsMusicPlaying(true);
+            setNeedsAudioGesture(false);
+          }
+        })
+        .catch(() => {
+          // Wait for explicit user gesture
+        });
+    };
+
+    const attemptAutoplay = async () => {
+      try {
+        await audio.play();
+        if (cleanedUp) return;
+        if (isHoldingPauseRef.current) {
+          audio.pause();
+          setIsMusicPlaying(false);
+        } else {
+          setIsMusicPlaying(true);
+          setNeedsAudioGesture(false);
+        }
+      } catch {
+        if (!cleanedUp) {
+          setIsMusicPlaying(false);
+          setNeedsAudioGesture(true);
+          window.addEventListener('pointerup', handleFirstInteraction, {
+            capture: true,
+            passive: true,
+          });
+          window.addEventListener('touchend', handleFirstInteraction, {
+            capture: true,
+            passive: true,
+          });
+          window.addEventListener('keyup', handleFirstInteraction, {
+            capture: true,
+            passive: true,
+          });
+          window.addEventListener('click', handleFirstInteraction, {
+            capture: true,
+            passive: true,
+          });
+        }
+      }
+    };
+
+    void attemptAutoplay();
+
     return () => {
+      cleanedUp = true;
+      removeGestureListeners();
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      if (showcaseObserverRef.current) {
+        showcaseObserverRef.current.disconnect();
+      }
     };
   }, []);
+
+  const startHoldPause = () => {
+    isHoldingPauseRef.current = true;
+    setIsHoldingPause(true);
+    const audio = audioRef.current;
+    if (audio && !audio.paused) {
+      audio.pause();
+    }
+    setIsMusicPlaying(false);
+  };
+
+  const endHoldPause = () => {
+    if (!isHoldingPauseRef.current) return;
+    isHoldingPauseRef.current = false;
+    setIsHoldingPause(false);
+    setNeedsAudioGesture(false);
+
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio
+      .play()
+      .then(() => {
+        if (isHoldingPauseRef.current) {
+          audio.pause();
+          setIsMusicPlaying(false);
+        } else {
+          setIsMusicPlaying(true);
+        }
+      })
+      .catch(() => {
+        setIsMusicPlaying(false);
+      });
+  };
+
+  const handleShowcaseIframeLoad = (
+    e: React.SyntheticEvent<HTMLIFrameElement>,
+  ) => {
+    const iframe = e.currentTarget;
+    try {
+      const doc = iframe.contentDocument;
+      if (!doc || !doc.body) return;
+
+      const syncHeight = () => {
+        const nextHeight = Math.max(
+          doc.documentElement?.scrollHeight ?? 0,
+          doc.body?.scrollHeight ?? 0,
+        );
+        if (nextHeight > 200) {
+          iframe.style.height = `${nextHeight}px`;
+        }
+      };
+
+      syncHeight();
+      window.setTimeout(syncHeight, 300);
+      window.setTimeout(syncHeight, 1000);
+
+      if (showcaseObserverRef.current) {
+        showcaseObserverRef.current.disconnect();
+      }
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(syncHeight);
+        observer.observe(doc.body);
+        showcaseObserverRef.current = observer;
+      }
+    } catch {
+      // Fallback to CSS height
+    }
+  };
 
   const showToast = (message: string) => {
     if (toastTimerRef.current !== null) {
@@ -357,6 +514,96 @@ export default function App() {
               현재 총무(관리자) 편집 모드입니다. 내용을 수정한 뒤 저장해 주세요.
             </div>
           )}
+
+          {/* 배경음악 플레이어 (기본 재생, 클릭하는 동안만 정지) */}
+          <audio
+            ref={audioRef}
+            src="/assets/aistudio/___________8c2a1549.mp3"
+            autoPlay
+            loop
+            preload="auto"
+            onPlay={() => {
+              setIsMusicPlaying(true);
+              setNeedsAudioGesture(false);
+            }}
+            onPause={() => setIsMusicPlaying(false)}
+          />
+
+          <div
+            className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 shadow-sm ${
+              isEditor
+                ? 'bg-white border-[#BAE6FD]'
+                : 'bg-[#FFFDF7] border-[#FDE68A]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Music
+                className={`w-5 h-5 shrink-0 ${
+                  isEditor ? 'text-[#0284C7]' : 'text-[#F97316]'
+                }`}
+              />
+              <span className="text-base font-semibold truncate">
+                {isHoldingPause
+                  ? '클릭 중 일시정지됨'
+                  : isMusicPlaying
+                    ? '배경음악 재생 중'
+                    : needsAudioGesture
+                      ? '화면 터치 시 노래 시작'
+                      : '배경음악 대기 중'}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                if (e.button !== 0 && e.pointerType === 'mouse') return;
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // Ignore if pointer capture unavailable
+                }
+                startHoldPause();
+              }}
+              onPointerUp={endHoldPause}
+              onPointerCancel={endHoldPause}
+              onLostPointerCapture={endHoldPause}
+              onBlur={endHoldPause}
+              onKeyDown={(e) => {
+                if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+                  e.preventDefault();
+                  startHoldPause();
+                }
+              }}
+              onKeyUp={(e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault();
+                  endHoldPause();
+                }
+              }}
+              onContextMenu={(e) => e.preventDefault()}
+              className={`min-h-[48px] px-4 py-2 rounded-xl text-base font-bold transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer select-none touch-none ${
+                isHoldingPause
+                  ? isEditor
+                    ? 'bg-[#E0F2FE] text-[#0369A1] border border-[#7DD3FC] scale-[0.98]'
+                    : 'bg-[#FEF3C7] text-[#9A3412] border border-[#FCD34D] scale-[0.98]'
+                  : isEditor
+                    ? 'bg-[#0284C7] text-white hover:bg-[#0369A1]'
+                    : 'bg-[#F97316] text-white hover:bg-[#EA580C]'
+              }`}
+            >
+              {isHoldingPause ? (
+                <>
+                  <VolumeX className="w-5 h-5 shrink-0" />
+                  <span>정지 중 (떼면 재생)</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="w-5 h-5 shrink-0" />
+                  <span>누르고 있으면 정지</span>
+                </>
+              )}
+            </button>
+          </div>
         </header>
 
         {/* 2. 히어로 영역 */}
@@ -389,6 +636,48 @@ export default function App() {
             <p className="font-['Verdana',sans-serif] text-[20px] italic font-medium mt-1.5 bg-[#29dc5a] text-[#ff3c3c]">
               얼굴보며 힘차게 웃자
             </p>
+          </div>
+
+          {/* 미래주택 비교 창 (사진 앞쪽 배치) */}
+          <div
+            className={`mt-5 overflow-hidden rounded-xl border bg-white ${
+              isEditor ? 'border-[#BAE6FD]' : 'border-[#FDE68A]'
+            }`}
+          >
+            <div
+              className={`flex items-center justify-between gap-2 px-3.5 py-2.5 border-b ${
+                isEditor
+                  ? 'bg-[#F0F9FF] border-[#BAE6FD]'
+                  : 'bg-[#FEF3C7]/60 border-[#FDE68A]'
+              }`}
+            >
+              <span
+                className={`text-base font-bold truncate ${
+                  isEditor ? 'text-[#0C4A6E]' : 'text-[#78350F]'
+                }`}
+              >
+                Solace Oasis 미래주택 비교
+              </span>
+              <a
+                href="/assets/aistudio/_____solace_oasis_vs_25c5dc5a.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`min-h-[48px] px-3 py-2 rounded-lg text-base font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                  isEditor
+                    ? 'text-[#0284C7] hover:bg-[#E0F2FE]'
+                    : 'text-[#C2410C] hover:bg-[#FDE68A]/50'
+                }`}
+              >
+                <span>크게 보기</span>
+                <ExternalLink className="w-4 h-4 shrink-0" />
+              </a>
+            </div>
+            <iframe
+              src="/assets/aistudio/_____solace_oasis_vs_25c5dc5a.html"
+              title="Solace Oasis 미래주택 — 디자인 시안 vs 실제 완성품 비교"
+              onLoad={handleShowcaseIframeLoad}
+              className="w-full min-h-[580px] border-0 block bg-slate-50"
+            />
           </div>
 
           {/* 추억 사진 프레임 */}
@@ -509,11 +798,11 @@ export default function App() {
                 <div className="text-sm font-bold text-[#C2410C] mb-1">
                   일시
                 </div>
-                <p className="text-lg font-bold text-[#292524] leading-snug">
+                <p className="blink-02s text-lg font-bold text-[#292524] leading-snug">
                   {meetingInfo.dateTimeText || '일시를 입력해 주세요'}
                 </p>
                 {meetingInfo.meetingDate && (
-                  <p className="text-sm text-[#78716C] mt-0.5 tabular-nums">
+                  <p className="blink-02s text-sm text-[#78716C] mt-0.5 tabular-nums">
                     날짜 기준: {meetingInfo.meetingDate}
                   </p>
                 )}
@@ -526,10 +815,10 @@ export default function App() {
                 <div className="text-sm font-bold text-[#C2410C] mb-1">
                   장소
                 </div>
-                <p className="text-lg font-bold text-[#292524] leading-snug">
+                <p className="blink-02s text-lg font-bold text-[#292524] leading-snug">
                   {meetingInfo.restaurantName || '식당명을 입력해 주세요'}
                 </p>
-                <p className="text-base text-[#57534E] mt-1 leading-relaxed">
+                <p className="blink-02s text-base text-[#57534E] mt-1 leading-relaxed">
                   {meetingInfo.address || '상세 주소를 입력해 주세요'}
                 </p>
 
@@ -562,10 +851,10 @@ export default function App() {
                 <div className="text-sm font-bold text-[#C2410C] mb-1">
                   회비 및 계좌
                 </div>
-                <p className="text-lg font-bold text-[#292524]">
+                <p className="blink-02s text-lg font-bold text-[#292524]">
                   회비 {meetingInfo.fee || '금액 미정'}
                 </p>
-                <p className="text-base font-medium text-[#44403C] mt-1 tabular-nums break-words">
+                <p className="blink-02s text-base font-medium text-[#44403C] mt-1 tabular-nums break-words">
                   {meetingInfo.bankAccount || '계좌 정보를 입력해 주세요'}
                 </p>
 
@@ -594,7 +883,7 @@ export default function App() {
                 <span className="inline-flex items-center justify-center px-3 py-1 rounded-lg bg-[#FFEDD5] text-[#C2410C] text-base font-bold shrink-0">
                   1차
                 </span>
-                <p className="text-base font-medium text-[#292524] pt-0.5 leading-relaxed">
+                <p className="blink-02s text-base font-medium text-[#292524] pt-0.5 leading-relaxed">
                   {meetingInfo.schedule1 || '1차 일정을 입력해 주세요'}
                 </p>
               </div>
@@ -605,7 +894,7 @@ export default function App() {
                 <span className="inline-flex items-center justify-center px-3 py-1 rounded-lg bg-[#FFEDD5] text-[#C2410C] text-base font-bold shrink-0">
                   2차
                 </span>
-                <p className="text-base font-medium text-[#292524] pt-0.5 leading-relaxed">
+                <p className="blink-02s text-base font-medium text-[#292524] pt-0.5 leading-relaxed">
                   {meetingInfo.schedule2 || '2차 일정을 입력해 주세요'}
                 </p>
               </div>
@@ -792,7 +1081,7 @@ export default function App() {
             >
               총무가 올린 안건
             </div>
-            <p className="text-base font-medium leading-relaxed whitespace-pre-line">
+            <p className="blink-02s text-base font-medium leading-relaxed whitespace-pre-line">
               {meetingInfo.agenda || '논의할 안건이 아직 없습니다.'}
             </p>
           </div>
