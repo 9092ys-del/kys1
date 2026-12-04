@@ -18,7 +18,7 @@ function TypingLabelText({ text }: TypingLabelTextProps) {
 
     const timer = window.setTimeout(() => {
       setIsVisible((prev) => !prev);
-    }, 30000);
+    }, 60000);
 
     return () => window.clearTimeout(timer);
   }, [isVisible, text]);
